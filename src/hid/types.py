@@ -8,7 +8,10 @@ copyright:
 from enum import Enum, unique
 from abc import ABCMeta, abstractmethod
 import re
-from ast import literal_eval
+
+# The name of a usage range shall contain a {} enclosed expression that can be evaluated
+# by substituting n with the zero-based index within the range, e.g. "Button {n+1}".
+_RANGE_NAME_REGEX = re.compile(r'([^{}]*)[{]([-+*/n0-9 ]+)[}]([^{}]*)')
 
 class HidUsageError(Exception):
     """HID usage generic exception"""
@@ -89,8 +92,23 @@ class HidUsageRange(HidUsagePrimitive):
         super().__init__(name, types)
         check_id(id_min)
         check_id(id_max)
+        if id_min > id_max:
+            raise HidUsageError('Invalid usage ID range')
+        match = _RANGE_NAME_REGEX.fullmatch(name)
+        if match is None:
+            raise HidUsageError(f'HidUsageRange name format invalid: "{name}"')
+        self._prefix, expression, self._suffix = match.groups()
+        self._expression = compile(expression, '<usage name>', 'eval')
         self._id_min = id_min
         self._id_max = id_max
+
+    @property
+    def id_min(self) -> int:
+        return self._id_min
+
+    @property
+    def id_max(self) -> int:
+        return self._id_max
 
     def id_count(self) -> int:
         """The number of usages covered by this primitive"""
@@ -100,26 +118,24 @@ class HidUsageRange(HidUsagePrimitive):
         # range end is invalid
         return range(self._id_min, self._id_max + 1)
 
-    def name(self, uid : int):
-        """Generate the name of the usage."""
-        if uid and (uid < self._id_min or uid > self._id_max):
-            raise HidUsageError('Invalid usage ID')
+    def _number(self, uid : int):
+        return eval(self._expression, {'__builtins__': None, 'n': uid - self._id_min})
 
-        _name_calc_regex = re.compile(r'([^{}]*)[{]([-+*/n0-9 ]+)[}]([^{}]*)')
-        # the name shall contain a {} enclosed expression that can be evaluated
-        # by substituting n with index
-        match = _name_calc_regex.fullmatch(self._name)
-        if match is None:
-            raise HidUsageError('HidUsageRange name format invalid')
+    def name(self, uid : int):
+        """Generate the name of the usage.
+        Without an ID, the name without the numeric part is returned."""
         if uid is None:
-            return match.group(1) + match.group(3)
-        allowed2eval = {
-            'n': uid - self._id_min,
-            '__builtins__': None,
-            'math': None,
-        }
-        s = match.group(1) + str(eval(match.group(2), allowed2eval)) + match.group(3)
-        return s
+            return self._prefix + self._suffix
+        if uid < self._id_min or uid > self._id_max:
+            raise HidUsageError('Invalid usage ID')
+        return self._prefix + str(self._number(uid)) + self._suffix
+
+    def name_format(self) -> str:
+        """Get the name as a format string, where {} is to be substituted with the usage ID.
+        Only possible when the number in the name equals the usage ID."""
+        if any(self._number(uid) != uid for uid in self.id_range()):
+            raise HidUsageError(f'HidUsageRange name "{self._name}" does not equal the usage ID')
+        return self._prefix + '{}' + self._suffix
 
 
 class HidPage():
@@ -147,7 +163,9 @@ class HidPage():
         return self._id
 
     def add(self, primitive):
-        # TODO: check if the new primitive's IDs aren't in use
+        # TODO: check if the new primitive's IDs aren't in use: a duplicate ID is currently
+        # silently overwritten in usage_ids_names(), and two names that map to the same
+        # identifier only fail when the generated code is compiled
         self._usages.append(primitive)
         usage_max = primitive.id_range()[-1]
         if primitive.types == [HidUsageType.INLINE_USAGE_SWITCH]:

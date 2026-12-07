@@ -12,8 +12,10 @@ import os
 pkg_path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..'))
 sys.path.insert(0, pkg_path)
 
-from hid.parser import parse_database
-from hid.codegen.common import str_to_identifier, escape_str
+# the imports need the path above
+from hid.types import HidUsageError, HidUsageRange  # noqa: E402
+from hid.parser import parse_database, parse_json  # noqa: E402
+from hid.codegen.common import str_to_identifier, escape_str  # noqa: E402
 
 class CppBuilder():
     """Generate c++ header files from HID usage page database."""
@@ -23,6 +25,11 @@ class CppBuilder():
 
     def usage_value_type(self, page):
         return 'std::uint8_t' if page.max_usage < 256 else 'std::uint16_t'
+
+    @staticmethod
+    def is_numeric(page):
+        """Numeric pages have no named usages, only a (possibly empty) single usage range."""
+        return not page.usages or (len(page.usages) == 1 and isinstance(page.usages[0], HidUsageRange))
 
     def page_filename(self, page_name):
         return f'{page_name.lower()}.hpp'
@@ -36,14 +43,30 @@ class CppBuilder():
                  '{\n')
 
     def numeric(self, page, name):
-        value_type = self.usage_value_type(page)
-        usage_name = page.usages[0].name(None) if len(page.usages) else page.description + ' '
+        # the usage IDs are numbers, they need the full ID range
+        value_type = 'std::uint16_t'
+        if page.usages:
+            usage_range = page.usages[0]
+            id_min, id_max = usage_range.id_min, usage_range.id_max
+            name_format = usage_range.name_format()
+        else:
+            # undefined range, e.g. Unicode page: all non-zero IDs are valid
+            id_min, id_max = 1, 0xffff
+            name_format = page.description + ' {}'
+        # the format string's {} is substituted with the usage ID by the user
+        name_format = escape_str(name_format)
+        conditions = []
+        if id_min > 0:
+            conditions.append('id != 0' if id_min == 1 else f'id >= 0x{id_min:04x}')
+        if id_max < 0xffff:
+            conditions.append(f'id <= 0x{id_max:04x}')
+        condition = ' && '.join(conditions) if conditions else 'true'
         return (f'class {name.lower()};\n'
                  'template <>\n'
                 f'constexpr auto get_info<{name.lower()}>()\n'
                  '{\n'
-                f'    return info(0x{page.id:04x}, 0x{page.max_usage:04x}, "{escape_str(page.description)}",\n'
-                f'                [](hid::usage_id_t id) {{ return (id != 0) ? "{escape_str(usage_name)}{{}}" : nullptr; }});\n'
+                f'    return info(0x{page.id:04x}, 0x{id_max:04x}, "{escape_str(page.description)}",\n'
+                f'                [](hid::usage_id_t id) {{ return ({condition}) ? "{name_format}" : nullptr; }});\n'
                  '}\n'
                 f'class {name.lower()}\n'
                  '{\n'
@@ -55,6 +78,24 @@ class CppBuilder():
                 f'    {value_type} id{{}};\n'
                  '};\n')
 
+    @staticmethod
+    def enumerator_identifiers(page, table):
+        """Map the usage IDs to unique C++ enumerator identifiers."""
+        identifiers = {}
+        owners = {}
+        for uid, usage_name in table.items():
+            identifier = str_to_identifier(usage_name)
+            if identifier is None:
+                raise HidUsageError(f'Page {page.name}: usage 0x{uid:04x} "{usage_name}" '
+                                    'has no valid identifier')
+            if identifier in owners:
+                other = owners[identifier]
+                raise HidUsageError(f'Page {page.name}: usages 0x{other:04x} "{table[other]}" and '
+                                    f'0x{uid:04x} "{usage_name}" have the same identifier {identifier}')
+            owners[identifier] = uid
+            identifiers[uid] = identifier
+        return identifiers
+
     def enum(self, page, name):
         table = page.usage_ids_names()
         value_type = self.usage_value_type(page)
@@ -63,8 +104,8 @@ class CppBuilder():
                 for uid, usage_name in table.items())
 
         enumerators = ''.join(
-                f'    {str_to_identifier(usage_name).upper()} = 0x{uid:04x},\n'
-                for uid, usage_name in table.items())
+                f'    {identifier} = 0x{uid:04x},\n'
+                for uid, identifier in self.enumerator_identifiers(page, table).items())
 
         return (f'enum class {name.lower()} : {value_type};\n'
                 f'template <>\n'
@@ -141,33 +182,62 @@ class CppBuilder():
             file.write(self.footer(name))
 
 
-# This file can be directly executed to perform code generation.
-if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3):
-        print('Usage: python3 cpp.py <output_path> [tag]')
-        sys.exit(1)
-    out_path = os.path.abspath(sys.argv[1])
-    tag = sys.argv[2] if len(sys.argv) == 3 else None
+def clean_output(out_path):
+    """Prepare the output directory: remove the previously generated files.
+    Refuses to touch a directory that contains anything else than generated headers."""
+    if not os.path.exists(out_path):
+        os.makedirs(out_path)
+        return
+    entries = list(os.scandir(out_path))
+    foreign = [e.name for e in entries if not (e.is_file() and e.name.endswith('.hpp'))]
+    if foreign:
+        raise HidUsageError(f'Output path "{out_path}" contains other than generated files: '
+                            f'{", ".join(sorted(foreign))}')
+    for entry in entries:
+        os.remove(entry.path)
+
+
+def main():
+    import argparse
+    arg_parser = argparse.ArgumentParser(description='Generate C++ headers from the HID usage tables.')
+    arg_parser.add_argument('output_path', help='the output directory, '
+                            'it may only contain previously generated headers')
+    arg_parser.add_argument('tag', nargs='?', default=None,
+                            help='version tag, generation is skipped if the output has the same tag')
+    arg_parser.add_argument('--json', metavar='JSON_PATH', default=None,
+                            help='use the official JSON attachment of the HUT document as input '
+                            'instead of the local database (the output is not API compatible)')
+    args = arg_parser.parse_args()
+
+    out_path = os.path.abspath(args.output_path)
     builder = CppBuilder(out_path)
 
-    if builder.summary_matches(tag):
+    if builder.summary_matches(args.tag):
         print(f'HID usages at path "{out_path}" are up to date.')
-        sys.exit(0)
+        return 0
 
-    hid_pages = parse_database()
+    try:
+        hid_pages = parse_json(args.json) if args.json else parse_database()
 
-    # delete previous generation
-    if os.path.exists(out_path):
-        import shutil
-        shutil.rmtree(out_path)
-    os.makedirs(out_path)
+        # delete previous generation
+        clean_output(out_path)
 
-    page_names = []
-    for p in hid_pages:
-        if len(p.usages) <= 1:
-            page_names.append(builder.numeric_page(p))
-        else:
-            page_names.append(builder.enum_page(p))
-    builder.summary_file(page_names, tag)
+        page_names = []
+        for p in hid_pages:
+            if builder.is_numeric(p):
+                page_names.append(builder.numeric_page(p))
+            else:
+                page_names.append(builder.enum_page(p))
+        # written last, so its presence marks a complete generation
+        builder.summary_file(page_names, args.tag)
+    except HidUsageError as ex:
+        print(f'HID usages code generation failed: {ex}', file=sys.stderr)
+        return 1
 
     print(f'HID usages code generation to path "{out_path}" is complete.')
+    return 0
+
+
+# This file can be directly executed to perform code generation.
+if __name__ == "__main__":
+    sys.exit(main())
