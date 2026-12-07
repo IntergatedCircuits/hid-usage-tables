@@ -1,6 +1,6 @@
 0082 "VESA Virtual Controls"
 
-01 DF "Degauss"
+01 DV "Degauss"
 
 10 DV "Brightness"
 
@@ -88,4 +88,4 @@ b0 NAry() "Settings"
 
 ca NAry() "On Screen Display"
 
-d4 NAry() "StereoMode"
+d4 NAry() "Stereo Mode"

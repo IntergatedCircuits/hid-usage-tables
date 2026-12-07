@@ -52,7 +52,7 @@
 32 Sel "Keyboard # ~ (Non-US Hash Tilde)"
 33 Sel "Keyboard ; : (Semicolon Colon)"
 34 Sel "Keyboard ' " (Left Apos Double)"
-35 Sel "Keyboard ` ´ (Grave Accent Tilde)"
+35 Sel "Keyboard ` ~ (Grave Accent Tilde)"
 36 Sel "Keyboard , < (Comma Less)"
 37 Sel "Keyboard . > (Period Greater)"
 38 Sel "Keyboard / ? (ForwardSlash QuestionMark)"

@@ -4,7 +4,7 @@
 02 CA "Answering Machine"
 03 CL "Message Controls"
 04 CL "Handset"
-05 CL "Headset"
+05 CL,CA "Headset"
 06 NAry(b0:c2) "Telephony Key Pad"
 07 NAry(00090001:0009ffff) "Programmable Button"
 
