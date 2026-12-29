@@ -1,0 +1,5 @@
+page = 0x0009
+name = "Button"
+
+[ranges]
+0x01 = { last = 0xffff, kinds = ["Sel", "OOC", "MC", "OSC"], name = "Button {}" }

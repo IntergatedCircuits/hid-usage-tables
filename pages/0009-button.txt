@@ -1,3 +1,0 @@
-0009 "Button"
-
-0001:FFFF Sel,OOC,MC,OSC "Button {n+1}"

@@ -1,0 +1,12 @@
+page = 0x008e
+name = "Magnetic Stripe Reader"
+
+[usages]
+0x01 = ["CA", "MSR Device Read-Only"]
+0x14 = ["DV", "Track JIS Length"]
+0x20 = [["SF", "DF", "DV"], "Track Data"]
+0x24 = [["SF", "DF", "DV"], "Track JIS Data"]
+
+[ranges]
+0x11 = { last = 0x13, kinds = "DV", name = "Track {} Length" }
+0x21 = { last = 0x23, kinds = ["SF", "DF", "DV"], name = "Track {} Data" }

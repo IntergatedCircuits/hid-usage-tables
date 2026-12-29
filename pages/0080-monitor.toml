@@ -1,0 +1,8 @@
+page = 0x0080
+name = "Monitor"
+
+[usages]
+0x01 = ["CA", "Monitor Control"]
+0x02 = ["SV", "EDID Information"]
+0x03 = ["SV", "VDIF Information"]
+0x04 = ["SV", "VESA Version"]

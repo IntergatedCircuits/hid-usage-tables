@@ -1,0 +1,5 @@
+page = 0x0081
+name = "Monitor Enumerated"
+
+[ranges]
+0x01 = { last = 0xffff, kinds = "Sel", name = "Enum {}" }

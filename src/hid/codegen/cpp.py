@@ -48,7 +48,7 @@ class CppBuilder():
         if page.usages:
             usage_range = page.usages[0]
             id_min, id_max = usage_range.id_min, usage_range.id_max
-            name_format = usage_range.name_format()
+            name_format = usage_range.name(None)
         else:
             # undefined range, e.g. Unicode page: all non-zero IDs are valid
             id_min, id_max = 1, 0xffff

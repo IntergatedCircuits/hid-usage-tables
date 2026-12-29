@@ -1,0 +1,5 @@
+page = 0x000a
+name = "Ordinal"
+
+[ranges]
+0x01 = { last = 0xffff, kinds = "UM", name = "Instance {}" }

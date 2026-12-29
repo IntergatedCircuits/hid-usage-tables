@@ -1,0 +1,14 @@
+page = 0x0011
+name = "SoC"
+
+[usages]
+0x01 = ["CA", "SoC Control"]
+0x02 = ["CL", "Firmware Transfer"]
+0x03 = ["DV", "Firmware File Id"]
+0x04 = ["DV", "File Offset In Bytes"]
+0x05 = ["DV", "File Transfer Size Max In Bytes"]
+0x06 = ["DV", "File Payload"]
+0x07 = ["DV", "File Payload Size In Bytes"]
+0x08 = ["DF", "File Payload Contains Last Bytes"]
+0x09 = ["DF", "File Transfer Stop"]
+0x0a = ["DF", "File Transfer Till End"]

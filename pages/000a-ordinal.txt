@@ -1,3 +1,0 @@
-000a "Ordinal"
-
-0001:ffff UM "Instance {n+1}"

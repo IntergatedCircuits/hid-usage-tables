@@ -1,0 +1,26 @@
+page = 0x0004
+name = "Sport Controls"
+
+[usages]
+0x01 = ["CA", "Baseball Bat"]
+0x02 = ["CA", "Golf Club"]
+0x03 = ["CA", "Rowing Machine"]
+0x04 = ["CA", "Treadmill"]
+0x30 = ["DV", "Oar"]
+0x31 = ["DV", "Slope"]
+0x32 = ["DV", "Rate"]
+0x33 = ["DV", "Stick Speed"]
+0x34 = ["DV", "Stick Face Angle"]
+0x35 = ["DV", "Stick Heel/Toe"]
+0x36 = ["DV", "Stick Follow Through"]
+0x37 = ["DV", "Stick Tempo"]
+0x38 = ["NAry", "Stick Type", { members = [[0x50, 0x63]] }]
+0x39 = ["DV", "Stick Height"]
+0x50 = ["Sel", "Putter"]
+0x5c = ["Sel", "Sand Wedge"]
+0x5d = ["Sel", "Loft Wedge"]
+0x5e = ["Sel", "Power Wedge"]
+
+[ranges]
+0x51 = { last = 0x5b, kinds = "Sel", name = "{} Iron" }
+0x5f = { last = 0x63, kinds = "Sel", name = "{} Wood", step = 2 }

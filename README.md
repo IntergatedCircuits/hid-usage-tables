@@ -1,7 +1,7 @@
 # HID usage tables database
 
-This repository contains the [HID usage tables][HUT] in a machine-readable format (under `pages`),
-and accompanying Python3 scripts (under `src`) to parse them into a database,
+This repository contains the [HID usage tables][HUT] in TOML 1.0 format (under `pages`),
+and accompanying Python 3.11+ scripts (under `src`) to parse them into a database,
 and generate code for different programming languages.
 The recent versions of the HID usage tables document contain a JSON attachment,
 which can also serve as the input of the code generator.

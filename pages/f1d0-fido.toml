@@ -1,0 +1,7 @@
+page = 0xf1d0
+name = "FIDO Alliance"
+
+[usages]
+0x01 = ["CA", "U2F Authenticator Device"]
+0x20 = ["DV", "Input Report Data"]
+0x21 = ["DV", "Output Report Data"]

@@ -1,0 +1,16 @@
+page = 0x0003
+name = "VR Controls"
+
+[usages]
+0x01 = ["CA", "Belt"]
+0x02 = ["CA", "Body Suit"]
+0x03 = ["CP", "Flexor"]
+0x04 = ["CA", "Glove"]
+0x05 = ["CP", "Head Tracker"]
+0x06 = ["CA", "Head Mounted Display"]
+0x07 = ["CA", "Hand Tracker"]
+0x08 = ["CA", "Oculometer"]
+0x09 = ["CA", "Vest"]
+0x0a = ["CA", "Animatronic Device"]
+0x20 = ["OOC", "Stereo Enable"]
+0x21 = ["OOC", "Display Enable"]

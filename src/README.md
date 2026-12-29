@@ -8,3 +8,15 @@ E.g. `python hid/codegen/cpp.py ../output`
 
 The official JSON attachment of the HID usage tables document can be used as input instead of the local database
 with `--json <path>`. Its naming differs from the local database, so the generated code isn't API compatible.
+
+The local database uses TOML 1.0 files under `pages`. Python 3.11 or newer is required.
+
+The database can be checked against an official HUT JSON attachment:
+
+```sh
+python hid/check_hut.py <hut.json>
+```
+
+The check reports missing or extra usages, undocumented name differences, kind differences, and
+incorrect `spec` values. It exits with status 1 when differences are found. Use `--pages <path>`
+to check a different TOML database directory.

@@ -1,0 +1,6 @@
+page = 0x0090
+name = "Camera Control"
+
+[usages]
+0x20 = ["OSC", "Camera Auto-focus"]
+0x21 = ["OSC", "Camera Shutter"]
