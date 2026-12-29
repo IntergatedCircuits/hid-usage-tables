@@ -7,6 +7,7 @@ copyright:
          https://mozilla.org/MPL/2.0/."""
 import sys
 import os
+from contextlib import contextmanager
 
 # add the current package to the path
 pkg_path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..'))
@@ -182,9 +183,55 @@ class CppBuilder():
             file.write(self.footer(name))
 
 
+@contextmanager
+def output_lock(out_path):
+    os.makedirs(out_path, exist_ok=True)
+    if os.name == 'nt':
+        import ctypes
+        import hashlib
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel.CreateMutexW.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel.WaitForSingleObject.restype = wintypes.DWORD
+        kernel.ReleaseMutex.argtypes = [wintypes.HANDLE]
+        kernel.ReleaseMutex.restype = wintypes.BOOL
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel.CloseHandle.restype = wintypes.BOOL
+        path = os.path.normcase(os.path.realpath(out_path))
+        name = 'Global\\hid-codegen-' + hashlib.sha256(os.fsencode(path)).hexdigest()
+        handle = kernel.CreateMutexW(None, False, name)
+        if not handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            result = kernel.WaitForSingleObject(handle, 0xffffffff)
+            if result not in (0, 0x80):
+                raise ctypes.WinError(ctypes.get_last_error())
+            try:
+                yield
+            finally:
+                kernel.ReleaseMutex(handle)
+        finally:
+            kernel.CloseHandle(handle)
+    else:
+        import fcntl
+
+        directory = os.open(out_path, os.O_RDONLY)
+        try:
+            fcntl.flock(directory, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(directory, fcntl.LOCK_UN)
+        finally:
+            os.close(directory)
+
+
 def clean_output(out_path):
     """Prepare the output directory: remove the previously generated files.
-    Refuses to touch a directory that contains anything else than generated headers."""
+    Refuses to remove headers if the directory contains unexpected files."""
     if not os.path.exists(out_path):
         os.makedirs(out_path)
         return
@@ -212,24 +259,28 @@ def main():
     out_path = os.path.abspath(args.output_path)
     builder = CppBuilder(out_path)
 
-    if builder.summary_matches(args.tag):
-        print(f'HID usages at path "{out_path}" are up to date.')
-        return 0
-
     try:
-        hid_pages = parse_json(args.json) if args.json else parse_database()
+        with output_lock(out_path):
+            previous_lock = os.path.join(out_path, '.hid-codegen.lock')
+            if os.path.isfile(previous_lock):
+                os.remove(previous_lock)
+            if builder.summary_matches(args.tag):
+                print(f'HID usages at path "{out_path}" are up to date.')
+                return 0
 
-        # delete previous generation
-        clean_output(out_path)
+            hid_pages = parse_json(args.json) if args.json else parse_database()
 
-        page_names = []
-        for p in hid_pages:
-            if builder.is_numeric(p):
-                page_names.append(builder.numeric_page(p))
-            else:
-                page_names.append(builder.enum_page(p))
-        # written last, so its presence marks a complete generation
-        builder.summary_file(page_names, args.tag)
+            # delete previous generation
+            clean_output(out_path)
+
+            page_names = []
+            for p in hid_pages:
+                if builder.is_numeric(p):
+                    page_names.append(builder.numeric_page(p))
+                else:
+                    page_names.append(builder.enum_page(p))
+            # written last, so its presence marks a complete generation
+            builder.summary_file(page_names, args.tag)
     except HidUsageError as ex:
         print(f'HID usages code generation failed: {ex}', file=sys.stderr)
         return 1
